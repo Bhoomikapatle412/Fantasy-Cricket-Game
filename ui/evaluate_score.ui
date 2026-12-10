@@ -1,62 +1,98 @@
+
 <ui version="4.0">
  <class>EvaluateScoreDialog</class>
  <widget class="QDialog" name="EvaluateScoreDialog">
-  <property name="windowTitle"><string>Evaluate Fantasy Score</string></property>
+  <property name="windowTitle">
+   <string>Evaluate Fantasy Score</string>
+  </property>
   <property name="minimumSize">
-   <size><width>420</width><height>240</height></size>
+   <size><width>450</width><height>280</height></size>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+
    <item>
     <widget class="QLabel" name="titleLabel">
-     <property name="text"><string>Evaluate Team Score</string></property>
+     <property name="text">
+      <string>Evaluate Team Score</string>
+     </property>
      <property name="styleSheet">
       <string notr="true">font-size:18pt; font-weight:bold; color:#173b73;</string>
      </property>
     </widget>
    </item>
+
    <item>
     <widget class="QLabel" name="teamLabel">
-     <property name="text"><string>Select Fantasy Team:</string></property>
+     <property name="text">
+      <string>Select Fantasy Team:</string>
+     </property>
     </widget>
    </item>
+
    <item>
-    <widget class="QComboBox" name="teamComboBox">
-     <property name="placeholderText"><string>Select a team</string></property>
-    </widget>
+    <widget class="QComboBox" name="teamComboBox"/>
    </item>
+
    <item>
     <widget class="QLabel" name="matchLabel">
-     <property name="text"><string>Select Match:</string></property>
+     <property name="text">
+      <string>Select Match:</string>
+     </property>
     </widget>
    </item>
+
    <item>
-    <widget class="QComboBox" name="matchComboBox">
-     <property name="placeholderText"><string>Select a match</string></property>
+    <widget class="QComboBox" name="matchComboBox"/>
+   </item>
+
+   <item>
+    <widget class="QLabel" name="resultLabel">
+     <property name="text">
+      <string>Choose a team and match to calculate points.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">color:#2457a7; font-weight:bold;</string>
+     </property>
     </widget>
    </item>
+
    <item>
     <layout class="QHBoxLayout" name="buttonLayout">
      <item>
       <spacer name="buttonSpacer">
-       <property name="orientation"><enum>Qt::Horizontal</enum></property>
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
        <property name="sizeHint" stdset="0">
         <size><width>40</width><height>20</height></size>
        </property>
       </spacer>
      </item>
+
      <item>
       <widget class="QPushButton" name="cancelButton">
-       <property name="text"><string>Cancel</string></property>
+       <property name="text">
+        <string>Close</string>
+       </property>
       </widget>
      </item>
+
      <item>
       <widget class="QPushButton" name="evaluateButton">
-       <property name="text"><string>Calculate Score</string></property>
-       <property name="default"><bool>true</bool></property>
+       <property name="text">
+        <string>Calculate Score</string>
+       </property>
+       <property name="default">
+        <bool>true</bool>
+       </property>
       </widget>
      </item>
     </layout>
    </item>
+
   </layout>
  </widget>
  <resources/>

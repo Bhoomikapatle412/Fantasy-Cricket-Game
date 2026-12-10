@@ -30,6 +30,11 @@ from modules.team_validator import (
     validate_complete_team
 )
 
+from modules.score_calculator import (
+    get_available_matches,
+    calculate_team_score
+)
+
 
 BASE_DIR = Path(__file__).resolve().parent
 UI_DIR = BASE_DIR / "ui"
@@ -50,17 +55,28 @@ class FantasyCricketApp(QMainWindow):
 
         self.availablePlayersGroup.setEnabled(False)
         self.selectedPlayersGroup.setEnabled(False)
+
         self.evaluateScoreButton.setEnabled(False)
         self.actionEvaluateScore.setEnabled(False)
 
         self.update_points()
         self.connect_signals()
 
+    # CONNECT SIGNALS
+
     def connect_signals(self):
 
         self.actionNewTeam.triggered.connect(self.create_new_team)
         self.actionOpenTeam.triggered.connect(self.open_team)
         self.actionSaveTeam.triggered.connect(self.save_current_team)
+
+        self.actionEvaluateScore.triggered.connect(
+            self.evaluate_score
+        )
+
+        self.evaluateScoreButton.clicked.connect(
+            self.evaluate_score
+        )
 
         self.availablePlayersList.itemDoubleClicked.connect(
             self.add_player
@@ -86,7 +102,7 @@ class FantasyCricketApp(QMainWindow):
             lambda checked: self.load_category("Wicketkeeper", checked)
         )
 
-    # CREATE TEAM
+    # CREATE NEW TEAM
 
     def create_new_team(self):
 
@@ -121,7 +137,12 @@ class FantasyCricketApp(QMainWindow):
         self.availablePlayersGroup.setEnabled(True)
         self.selectedPlayersGroup.setEnabled(True)
 
-        self.teamStatusLabel.setText(f"Current Team: {team_name}")
+        self.evaluateScoreButton.setEnabled(False)
+        self.actionEvaluateScore.setEnabled(False)
+
+        self.teamStatusLabel.setText(
+            f"Current Team: {team_name}"
+        )
 
         self.instructionLabel.setText(
             "Select 11 players according to the team rules."
@@ -132,7 +153,7 @@ class FantasyCricketApp(QMainWindow):
         self.update_points()
         self.load_players()
 
-    # LOAD CATEGORY
+    # LOAD PLAYERS
 
     def load_category(self, category, checked):
 
@@ -146,7 +167,9 @@ class FantasyCricketApp(QMainWindow):
 
         self.availablePlayersList.clear()
 
-        players = get_players_by_category(self.current_category)
+        players = get_players_by_category(
+            self.current_category
+        )
 
         selected_names = [
             player["player"] for player in self.selected_players
@@ -165,7 +188,7 @@ class FantasyCricketApp(QMainWindow):
 
             self.availablePlayersList.addItem(item)
 
-    # ADD PLAYER WITH VALIDATION
+    # ADD PLAYER
 
     def add_player(self, item):
 
@@ -239,18 +262,17 @@ class FantasyCricketApp(QMainWindow):
             player["value"] for player in self.selected_players
         )
 
-        available = MAX_POINTS - used
-
         self.usedPointsLabel.setText(str(used))
-        self.availablePointsLabel.setText(str(available))
+        self.availablePointsLabel.setText(str(MAX_POINTS - used))
 
-    # SAVE TEAM WITH VALIDATION
+    # SAVE TEAM
 
     def save_current_team(self):
 
         if not self.current_team_name:
             QMessageBox.warning(
-                self, "No Team", "Please create or open a team first."
+                self, "No Team",
+                "Please create or open a team first."
             )
             return
 
@@ -273,11 +295,15 @@ class FantasyCricketApp(QMainWindow):
         )
 
         try:
+
             save_team(
                 self.current_team_name,
                 player_names,
                 total_value
             )
+
+            self.evaluateScoreButton.setEnabled(True)
+            self.actionEvaluateScore.setEnabled(True)
 
             QMessageBox.information(
                 self, "Success",
@@ -285,11 +311,12 @@ class FantasyCricketApp(QMainWindow):
             )
 
         except Exception as error:
+
             QMessageBox.critical(
                 self, "Save Error", str(error)
             )
 
-    # OPEN TEAM
+    # OPEN SAVED TEAM
 
     def open_team(self):
 
@@ -337,6 +364,9 @@ class FantasyCricketApp(QMainWindow):
         self.availablePlayersGroup.setEnabled(True)
         self.selectedPlayersGroup.setEnabled(True)
 
+        self.evaluateScoreButton.setEnabled(True)
+        self.actionEvaluateScore.setEnabled(True)
+
         self.teamStatusLabel.setText(
             f"Current Team: {self.current_team_name}"
         )
@@ -344,6 +374,93 @@ class FantasyCricketApp(QMainWindow):
         self.update_selected_players()
         self.update_points()
         self.load_players()
+
+    # EVALUATE TEAM SCORE
+
+    def evaluate_score(self):
+
+        team_names = get_saved_team_names()
+        matches = get_available_matches()
+
+        if not team_names:
+            QMessageBox.information(
+                self, "No Saved Teams",
+                "Please save a team before evaluating its score."
+            )
+            return
+
+        if not matches:
+            QMessageBox.information(
+                self, "No Matches",
+                "No match statistics are available."
+            )
+            return
+
+        dialog = uic.loadUi(
+            str(UI_DIR / "evaluate_score.ui")
+        )
+
+        dialog.teamComboBox.addItems(team_names)
+        dialog.matchComboBox.addItems(matches)
+
+        dialog.cancelButton.clicked.connect(dialog.reject)
+
+        dialog.evaluateButton.clicked.connect(
+            lambda: self.display_team_score(dialog)
+        )
+
+        dialog.exec_()
+
+    def display_team_score(self, dialog):
+
+        team_name = dialog.teamComboBox.currentText()
+        match_name = dialog.matchComboBox.currentText()
+
+        if not team_name or not match_name:
+            QMessageBox.warning(
+                dialog, "Missing Selection",
+                "Please select a team and match."
+            )
+            return
+
+        team = load_team(team_name)
+
+        if not team:
+            QMessageBox.warning(
+                dialog, "Team Not Found",
+                "Unable to load the selected team."
+            )
+            return
+
+        result = calculate_team_score(
+            team["players"],
+            match_name
+        )
+
+        if len(result["players"]) != len(team["players"]):
+            QMessageBox.warning(
+                dialog,
+                "Incomplete Match Data",
+                "Some selected players do not have statistics "
+                "for this match. The available records are shown."
+            )
+
+        details = []
+
+        for player in result["players"]:
+
+            details.append(
+                f'{player["player"]}: {player["total"]} points'
+            )
+
+        result_text = (
+            f'Match: {match_name}\n'
+            f'Team: {team_name}\n\n'
+            + "\n".join(details)
+            + f'\n\nTOTAL FANTASY SCORE: {result["total"]}'
+        )
+
+        dialog.resultLabel.setText(result_text)
 
 
 if __name__ == "__main__":
