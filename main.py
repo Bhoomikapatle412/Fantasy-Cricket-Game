@@ -25,6 +25,11 @@ from modules.team_manager import (
     load_team
 )
 
+from modules.team_validator import (
+    validate_player_addition,
+    validate_complete_team
+)
+
 
 BASE_DIR = Path(__file__).resolve().parent
 UI_DIR = BASE_DIR / "ui"
@@ -48,14 +53,8 @@ class FantasyCricketApp(QMainWindow):
         self.evaluateScoreButton.setEnabled(False)
         self.actionEvaluateScore.setEnabled(False)
 
-        self.availablePointsLabel.setText(str(MAX_POINTS))
-        self.usedPointsLabel.setText("0")
-
+        self.update_points()
         self.connect_signals()
-
-    # ----------------------------------
-    # CONNECT BUTTONS AND MENU ACTIONS
-    # ----------------------------------
 
     def connect_signals(self):
 
@@ -87,9 +86,7 @@ class FantasyCricketApp(QMainWindow):
             lambda checked: self.load_category("Wicketkeeper", checked)
         )
 
-    # ----------------------------------
-    # CREATE NEW TEAM
-    # ----------------------------------
+    # CREATE TEAM
 
     def create_new_team(self):
 
@@ -105,16 +102,13 @@ class FantasyCricketApp(QMainWindow):
 
         if not team_name:
             QMessageBox.warning(
-                self,
-                "Invalid Team Name",
-                "Please enter a team name."
+                self, "Invalid Name", "Please enter a team name."
             )
             return
 
         if team_exists(team_name):
             QMessageBox.warning(
-                self,
-                "Team Already Exists",
+                self, "Duplicate Team",
                 "A team with this name already exists."
             )
             return
@@ -124,26 +118,21 @@ class FantasyCricketApp(QMainWindow):
 
         self.selectedPlayersList.clear()
 
-        self.current_category = "Batsman"
-        self.batsmanRadio.setChecked(True)
-
         self.availablePlayersGroup.setEnabled(True)
         self.selectedPlayersGroup.setEnabled(True)
 
-        self.teamStatusLabel.setText(
-            f"Current Team: {team_name}"
-        )
+        self.teamStatusLabel.setText(f"Current Team: {team_name}")
 
         self.instructionLabel.setText(
-            "Double-click players to add them to your team."
+            "Select 11 players according to the team rules."
         )
+
+        self.batsmanRadio.setChecked(True)
 
         self.update_points()
         self.load_players()
 
-    # ----------------------------------
-    # LOAD PLAYERS BY CATEGORY
-    # ----------------------------------
+    # LOAD CATEGORY
 
     def load_category(self, category, checked):
 
@@ -157,13 +146,10 @@ class FantasyCricketApp(QMainWindow):
 
         self.availablePlayersList.clear()
 
-        players = get_players_by_category(
-            self.current_category
-        )
+        players = get_players_by_category(self.current_category)
 
         selected_names = [
-            player["player"]
-            for player in self.selected_players
+            player["player"] for player in self.selected_players
         ]
 
         for player in players:
@@ -172,46 +158,30 @@ class FantasyCricketApp(QMainWindow):
                 continue
 
             item = QListWidgetItem(
-                f'{player["player"]}  |  {player["value"]} points'
+                f'{player["player"]} | {player["value"]} credits'
             )
 
-            item.setData(
-                Qt.UserRole,
-                player["player"]
-            )
+            item.setData(Qt.UserRole, player["player"])
 
             self.availablePlayersList.addItem(item)
 
-    # ----------------------------------
-    # ADD PLAYER
-    # ----------------------------------
+    # ADD PLAYER WITH VALIDATION
 
     def add_player(self, item):
 
         player_name = item.data(Qt.UserRole)
-
         player = get_player_by_name(player_name)
 
-        if player is None:
+        if not player:
             return
 
-        if any(
-            p["player"] == player_name
-            for p in self.selected_players
-        ):
-            return
-
-        current_value = sum(
-            p["value"] for p in self.selected_players
+        valid, message = validate_player_addition(
+            self.selected_players, player
         )
 
-        if current_value + player["value"] > MAX_POINTS:
-
+        if not valid:
             QMessageBox.warning(
-                self,
-                "Points Limit Exceeded",
-                "You do not have enough available points "
-                "to select this player."
+                self, "Selection Error", message
             )
             return
 
@@ -221,28 +191,23 @@ class FantasyCricketApp(QMainWindow):
         self.update_points()
         self.load_players()
 
-    # ----------------------------------
     # REMOVE PLAYER
-    # ----------------------------------
 
     def remove_player(self):
 
-        selected_item = self.selectedPlayersList.currentItem()
+        item = self.selectedPlayersList.currentItem()
 
-        if selected_item is None:
-
+        if item is None:
             QMessageBox.information(
-                self,
-                "Select Player",
+                self, "Select Player",
                 "Please select a player to remove."
             )
             return
 
-        player_name = selected_item.data(Qt.UserRole)
+        player_name = item.data(Qt.UserRole)
 
         self.selected_players = [
-            player
-            for player in self.selected_players
+            player for player in self.selected_players
             if player["player"] != player_name
         ]
 
@@ -250,9 +215,7 @@ class FantasyCricketApp(QMainWindow):
         self.update_points()
         self.load_players()
 
-    # ----------------------------------
-    # UPDATE SELECTED PLAYERS LIST
-    # ----------------------------------
+    # UPDATE SELECTED PLAYERS
 
     def update_selected_players(self):
 
@@ -261,73 +224,55 @@ class FantasyCricketApp(QMainWindow):
         for player in self.selected_players:
 
             item = QListWidgetItem(
-                f'{player["player"]}  |  {player["value"]} points'
+                f'{player["player"]} | {player["value"]} credits'
             )
 
-            item.setData(
-                Qt.UserRole,
-                player["player"]
-            )
+            item.setData(Qt.UserRole, player["player"])
 
             self.selectedPlayersList.addItem(item)
 
-    # ----------------------------------
     # UPDATE POINTS
-    # ----------------------------------
 
     def update_points(self):
 
-        used_points = sum(
-            player["value"]
-            for player in self.selected_players
+        used = sum(
+            player["value"] for player in self.selected_players
         )
 
-        available_points = MAX_POINTS - used_points
+        available = MAX_POINTS - used
 
-        self.usedPointsLabel.setText(
-            str(used_points)
-        )
+        self.usedPointsLabel.setText(str(used))
+        self.availablePointsLabel.setText(str(available))
 
-        self.availablePointsLabel.setText(
-            str(available_points)
-        )
-
-    # ----------------------------------
-    # SAVE TEAM
-    # ----------------------------------
+    # SAVE TEAM WITH VALIDATION
 
     def save_current_team(self):
 
         if not self.current_team_name:
-
             QMessageBox.warning(
-                self,
-                "No Team Selected",
-                "Please create or open a team first."
+                self, "No Team", "Please create or open a team first."
             )
             return
 
-        if not self.selected_players:
+        valid, message = validate_complete_team(
+            self.selected_players
+        )
 
+        if not valid:
             QMessageBox.warning(
-                self,
-                "Empty Team",
-                "Please select at least one player before saving."
+                self, "Invalid Team", message
             )
             return
 
         player_names = [
-            player["player"]
-            for player in self.selected_players
+            player["player"] for player in self.selected_players
         ]
 
         total_value = sum(
-            player["value"]
-            for player in self.selected_players
+            player["value"] for player in self.selected_players
         )
 
         try:
-
             save_team(
                 self.current_team_name,
                 player_names,
@@ -335,43 +280,30 @@ class FantasyCricketApp(QMainWindow):
             )
 
             QMessageBox.information(
-                self,
-                "Team Saved",
+                self, "Success",
                 f"Team '{self.current_team_name}' saved successfully."
             )
 
         except Exception as error:
-
             QMessageBox.critical(
-                self,
-                "Save Error",
-                f"Unable to save team:\n{error}"
+                self, "Save Error", str(error)
             )
 
-    # ----------------------------------
-    # OPEN EXISTING TEAM
-    # ----------------------------------
+    # OPEN TEAM
 
     def open_team(self):
 
         team_names = get_saved_team_names()
 
         if not team_names:
-
             QMessageBox.information(
-                self,
-                "No Saved Teams",
-                "There are no saved teams available."
+                self, "No Teams", "No saved teams found."
             )
             return
 
         team_name, accepted = QInputDialog.getItem(
-            self,
-            "Open Team",
-            "Select a team:",
-            team_names,
-            0,
-            False
+            self, "Open Team", "Select a team:",
+            team_names, 0, False
         )
 
         if not accepted:
@@ -379,22 +311,25 @@ class FantasyCricketApp(QMainWindow):
 
         team = load_team(team_name)
 
-        if team is None:
-            QMessageBox.warning(
-                self,
-                "Team Not Found",
-                "The selected team could not be loaded."
-            )
+        if not team:
             return
 
         players = []
 
-        for player_name in team["players"]:
+        for name in team["players"]:
 
-            player = get_player_by_name(player_name)
+            player = get_player_by_name(name)
 
             if player:
                 players.append(player)
+
+        valid, message = validate_complete_team(players)
+
+        if not valid:
+            QMessageBox.warning(
+                self, "Invalid Saved Team", message
+            )
+            return
 
         self.current_team_name = team["name"]
         self.selected_players = players
@@ -409,10 +344,6 @@ class FantasyCricketApp(QMainWindow):
         self.update_selected_players()
         self.update_points()
         self.load_players()
-
-    # ----------------------------------
-    # APPLICATION ENTRY
-    # ----------------------------------
 
 
 if __name__ == "__main__":
